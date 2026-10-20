@@ -367,8 +367,8 @@ BLOCKS = [
           'Latency is the wall-clock time per window on a CPU.'),
     ('h2', '5.7. Implementation'),
     ('p', 'All code is written in Python with scikit-learn {pedregosa2011} and PyTorch (CPU). Experiments ran on a '
-          '12-core CPU with 15.4 GB of memory and no GPU. Code, window features and scripts that reproduce every '
-          'table will be deposited in a public repository [link to be added on acceptance].'),
+          '12-core CPU with 15.4 GB of memory and no GPU. The code and the scripts that rebuild the window features '
+          'and reproduce every table and figure are publicly available at https://github.com/shahnawazmecw/ReCAF.'),
 
     # ------------------------------------------------------------------ 6-8
     ('h1', 'CRediT authorship contribution statement'),
@@ -381,8 +381,8 @@ BLOCKS = [
     ('p', 'The authors declare that they have no known competing financial interests or personal relationships that '
           'could have appeared to influence the work reported in this paper.'),
     ('h1', 'Data availability'),
-    ('p', 'The TON_IoT data sets used in this study are publicly available at https://research.unsw.edu.au/projects/toniot-datasets. Code and derived window '
-          'features will be made available in a public repository.'),
+    ('p', 'The TON_IoT data sets used in this study are publicly available at https://research.unsw.edu.au/projects/toniot-datasets. The code that rebuilds '
+          'the window features and reproduces all results is available at https://github.com/shahnawazmecw/ReCAF.'),
 ]
 
 _i = [i for i, b in enumerate(BLOCKS) if b == ('h1', 'CRediT authorship contribution statement')][0]

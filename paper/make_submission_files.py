@@ -48,8 +48,8 @@ def cover_letter():
         'source reliability estimation and fusion under faulty and adversarial inputs, applied to intrusion detection '
         'and network security.',
         'The manuscript is original, has not been published previously and is not under consideration elsewhere. All '
-        'authors have approved the submission and declare no competing interests. Code and derived data will be made '
-        'publicly available.',
+        'authors have approved the submission and declare no competing interests. The code is publicly '
+        'available at https://github.com/shahnawazmecw/ReCAF, and the TON_IoT data are public.',
         'Sincerely,',
         '[Corresponding author name, affiliation and e-mail]',
     ]
