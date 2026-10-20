@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+work/ton/*
+!work/ton/.keep
+datasets/*
+!datasets/.keep
