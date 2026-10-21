@@ -234,11 +234,63 @@ def main():
                  **{f'x_{f}': fm.loc['ReCAF', f] for f, _ in fams}, **{f'x_prod_{f}': fm.loc['late_product', f] for f, _ in fams},
                  **{f'x_bp_{f}': fm.loc[pk, f].max() for f, _ in fams}, **{f'x_flag_{f}': fr.get(f, np.nan) for f, _ in fams})
 
+    # ---------------- Table 10 + Figs 5-6: comparative analysis against the six papers (representative variant each)
+    rank_methods = [HEAD] + paper_keys
+    R = A[A['method'].isin(rank_methods)].pivot_table(index=['seed', 'scenario'], columns='method', values='macro_f1')
+    avg_rank = R.rank(axis=1, ascending=False, method='average').mean()
+    unseen = fm[['intermittent', 'drift', 'dropout']].mean(1) if ext else None
+    unseen = unseen.rename(index={'ReCAF': HEAD}) if ext else None
+    three = fm['fault3'].rename(index={'ReCAF': HEAD}) if ext else None
+    core = {'B1_Gao2026': 'local–global MLP, entropy trust', 'B2_Alotaibi2027': 'LSTM with KAN layers',
+            'B3_Ridoy2026': 'AE + isolation-forest gate, FFNN', 'B4_Yang2025': 'AutoML over five model families',
+            'B5_Akhi2026': 'quantised TCN', 'B6_Jamshidi2025': 'Q-learning light/heavy switch'}
+    rep = {k: max((f'{k}/net', f'{k}/all'), key=lambda m: mu.loc[m, 'all']) for k, _, _ in PAPERS}
+    rows10 = [['ReCAF (this work)', 'evidential fusion with consensus trust', 'all', f3(mu.loc[HEAD, 'all']),
+               f3(mu.loc[HEAD, 'worst']), f'{avg_rank[HEAD]:.2f}', '–', '–']]
+    gains = {}
+    for k, lab, ref in PAPERS:
+        m = rep[k]
+        w_, l_, p_ = wil(A, m)
+        rows10.append([f'{lab} {{{ref}}}', core[k], m.split('/')[1], f3(mu.loc[m, 'all']), f3(mu.loc[m, 'worst']),
+                       f'{avg_rank[m]:.2f}', f'+{pts(mu.loc[HEAD, "all"] - mu.loc[m, "all"])}', pfmt(p_)])
+        gains[k] = {'Clean': mu.loc[HEAD, 'clean'] - mu.loc[m, 'clean'],
+                    'Single-source faults': mu.loc[HEAD, 'fault1'] - mu.loc[m, 'fault1'],
+                    'Two-source replay': mu.loc[HEAD, 'fault2'] - mu.loc[m, 'fault2'],
+                    'Worst scenario': mu.loc[HEAD, 'worst'] - mu.loc[m, 'worst']}
+        if ext:
+            gains[k]['Unseen faults'] = unseen[HEAD] - unseen[m]
+    t10 = ('table', f'Table 10. Comparative analysis with the six re-implemented detectors (representative input variant '
+                    f'of each, chosen by its mean macro-F1 over all scenarios; {n} seeds). Overall: mean test macro-F1 over '
+                    f'the 19 scenarios. Rank: mean rank among the 13 methods (ReCAF and the 12 detector variants) over the '
+                    f'{npairs} seed–scenario pairs (1 = best). Gain: ReCAF minus the detector, in points of macro-F1.',
+           ['Method', 'Core model', 'Input', 'Overall', 'Worst', 'Rank', 'Gain', 'p'], rows10)
+    V.update(rank_head=avg_rank[HEAD], rank_best_paper=avg_rank[paper_keys].min(),
+             rank_best_paper_name=avg_rank[paper_keys].idxmin(), all_best_paper=mu.loc[paper_keys, 'all'].max(),
+             all_best_paper_name=mu.loc[paper_keys, 'all'].idxmax(),
+             gain_all_min=min(mu.loc[HEAD, 'all'] - mu.loc[rep[k], 'all'] for k, _, _ in PAPERS),
+             gain_all_max=max(mu.loc[HEAD, 'all'] - mu.loc[rep[k], 'all'] for k, _, _ in PAPERS),
+             gain_f2_min=min(g['Two-source replay'] for g in gains.values()),
+             gain_f2_max=max(g['Two-source replay'] for g in gains.values()),
+             gain_worst_min=min(g['Worst scenario'] for g in gains.values()),
+             gain_clean_min=min(g['Clean'] for g in gains.values()), gain_clean_max=max(g['Clean'] for g in gains.values()),
+             n_clean_better=sum(g['Clean'] > 0 for g in gains.values()),
+             unseen_head=unseen[HEAD] if ext else None, unseen_best=max(unseen[rep[k]] for k, _, _ in PAPERS) if ext else None)
+
+    V['papers'] = {k: dict(lab=lab, rep=rep[k], clean=mu.loc[rep[k], 'clean'], f1=mu.loc[rep[k], 'fault1'],
+                           f2=mu.loc[rep[k], 'fault2'], worst=mu.loc[rep[k], 'worst'], all=mu.loc[rep[k], 'all'],
+                           unseen=unseen[rep[k]] if ext else None, rank=avg_rank[rep[k]], wl=wil(A, rep[k])[:2])
+                   for k, lab, _ in PAPERS}
+    V['unseen_head'] = unseen[HEAD] if ext else None
+
     # ---------------- figures
     fig2(mu, sd, n, best_clean, best_f2, best_worst)
     fig3(A, S)
     fig4(C)
-    write_blocks(V, [t4, t5, t6, t7, t8, t9])
+    fig5_radar(mu, rep, unseen, three, n)
+    fig6_gains(gains, n)
+    fig7_ablation(mu, sd, abl, n)
+    fig8_flags(rec, f2, fa, n)
+    write_blocks(V, [t4, t5, t6, t7, t8, t9, t10])
     print({k: (round(v, 4) if isinstance(v, float) else v) for k, v in V.items()})
 
 
@@ -314,8 +366,117 @@ def fig4(C):
     ax.grid(lw=0.3, alpha=0.6)
     fig.tight_layout()
     for e in ('png', 'pdf'):
-        fig.savefig(os.path.join(FIG, f'Figure_4_cost_curve.{e}'), dpi=600)
+        fig.savefig(os.path.join(FIG, f'Figure_5_cost_curve.{e}'), dpi=600)
     plt.close(fig)
+
+
+PAL = {'ReCAF': '#c0392b', 'B1': '#1f77b4', 'B2': '#9467bd', 'B3': '#2ca02c', 'B4': '#ff7f0e', 'B5': '#8c564b',
+       'B6': '#17becf'}
+
+
+def short(k):
+    return k.split('_')[0]
+
+
+def fig5_radar(mu, rep, unseen, three, n):
+    axes = [('clean', 'Clean'), ('fault1', 'Single-source\nfaults'), ('fault2', 'Two-source\nreplay'),
+            ('worst', 'Worst\nscenario')]
+    if unseen is not None:
+        axes += [('unseen', 'Unseen fault\ntypes'), ('three', 'Three-source\nreplay')]
+    def val(m, a):
+        return unseen[m] if a == 'unseen' else three[m] if a == 'three' else mu.loc[m, a]
+    ang = np.linspace(0, 2 * np.pi, len(axes), endpoint=False).tolist(); ang += ang[:1]
+    fig = plt.figure(figsize=(6.4, 5.2)); ax = fig.add_subplot(111, polar=True)
+    ax.set_theta_offset(np.pi / 2); ax.set_theta_direction(-1)
+    ax.set_ylim(0.3, 1.0); ax.set_yticks([0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    ax.set_yticklabels(['0.4', '0.5', '0.6', '0.7', '0.8', '0.9', '1.0'], fontsize=8, color='#555')
+    ax.set_xticks(ang[:-1]); ax.set_xticklabels([l for _, l in axes], fontsize=10)
+    ax.tick_params(axis='x', pad=14)
+    ax.set_rlabel_position(30)
+    for lab in ax.get_yticklabels():
+        lab.set_bbox(dict(facecolor='white', edgecolor='none', alpha=0.8, pad=0.6))
+    for k, lab, _ in PAPERS:
+        m = rep[k]; v = [val(m, a) for a, _ in axes]; v += v[:1]
+        ax.plot(ang, v, color=PAL[short(k)], lw=1.3, label=f'{lab.split(" ", 1)[1]} ({m.split("/")[1]})')
+        ax.fill(ang, v, color=PAL[short(k)], alpha=0.04)
+    v = [val(HEAD, a) for a, _ in axes]; v += v[:1]
+    ax.plot(ang, v, color=PAL['ReCAF'], lw=2.6, label='ReCAF (this work)', marker='o', ms=4)
+    ax.fill(ang, v, color=PAL['ReCAF'], alpha=0.15)
+    ax.grid(color='#bbb', lw=0.5)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.13), ncol=3, fontsize=8.5, frameon=False)
+    fig.tight_layout()
+    for e in ('png', 'pdf'):
+        fig.savefig(os.path.join(FIG, f'Figure_6_radar.{e}'), dpi=600, bbox_inches='tight')
+    plt.close(fig)
+
+
+def fig6_gains(gains, n):
+    groups = list(next(iter(gains.values())).keys())
+    fig, ax = plt.subplots(figsize=(7.0, 3.3))
+    w = 0.8 / len(gains)
+    for i, (k, g) in enumerate(gains.items()):
+        x = np.arange(len(groups)) + (i - (len(gains) - 1) / 2) * w
+        vals = [100 * g[c] for c in groups]
+        ax.bar(x, vals, w, color=PAL[short(k)], edgecolor='black', lw=0.4, label=short(k) + ' ' + k.split('_')[1][:-4])
+        for xi, vi in zip(x, vals):
+            ax.text(xi, vi + (0.8 if vi >= 0 else -0.8), f'{vi:.0f}', ha='center', va='bottom' if vi >= 0 else 'top',
+                    fontsize=6.6, rotation=90)
+    ax.axhline(0, color='black', lw=0.8)
+    ax.set_xticks(np.arange(len(groups))); ax.set_xticklabels(groups)
+    ax.set_ylabel('ReCAF gain (macro-F1 points)'); ax.grid(axis='y', lw=0.3, alpha=0.6)
+    lo = min(100 * min(g.values()) for g in gains.values()); hi = max(100 * max(g.values()) for g in gains.values())
+    ax.set_ylim(min(-5, lo - 6), hi + 9)
+    ax.legend(ncol=6, fontsize=8.5, frameon=False, loc='lower center', bbox_to_anchor=(0.5, 1.0), handlelength=1.2)
+    fig.tight_layout()
+    for e in ('png', 'pdf'):
+        fig.savefig(os.path.join(FIG, f'Figure_7_gains.{e}'), dpi=600)
+    plt.close(fig)
+
+
+def fig7_ablation(mu, sd, abl, n):
+    labels = ['ReCAF (full)', '+ calibrated onset', 'product pooling', '+ class-cond. baseline', 'no gate, no weights',
+              'no gate, product']
+    groups = [('clean', 'Clean'), ('fault1', 'Single-source faults'), ('fault2', 'Two-source replay'), ('worst', 'Worst scenario')]
+    cols = ['#c0392b', '#e8a09a', '#2e86c1', '#85c1e9', '#7f8c8d', '#bdc3c7']
+    fig, ax = plt.subplots(figsize=(7.0, 3.2))
+    w = 0.8 / len(abl)
+    for i, ((k, _), lab) in enumerate(zip(abl, labels)):
+        x = np.arange(len(groups)) + (i - (len(abl) - 1) / 2) * w
+        ax.bar(x, [mu.loc[k, g] for g, _ in groups], w, yerr=[sd.loc[k, g] for g, _ in groups], capsize=1.5,
+               color=cols[i], edgecolor='black', lw=0.4, label=lab, error_kw=dict(lw=0.6))
+    ax.set_xticks(np.arange(len(groups))); ax.set_xticklabels([g for _, g in groups])
+    ax.set_ylabel('Macro-F1'); ax.set_ylim(0.4, 1.0); ax.grid(axis='y', lw=0.3, alpha=0.6)
+    ax.legend(ncol=3, fontsize=8.5, frameon=False, loc='lower center', bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout()
+    for e in ('png', 'pdf'):
+        fig.savefig(os.path.join(FIG, f'Figure_8_ablation.{e}'), dpi=600)
+    plt.close(fig)
+
+
+def fig8_flags(rec, f2, fa, n):
+    cols = [('stuck', 'Stuck'), ('noise', 'Noise'), ('replay', 'Replay')]
+    M = np.array([[100 * rec.loc[s, c] for c, _ in cols] + [100 * f2.loc[s], 100 * fa.loc[s]] for s in SRC])
+    fig, ax = plt.subplots(figsize=(5.6, 2.8))
+    im = ax.imshow(M[:, :4], cmap='Greens', vmin=50, vmax=100, aspect='auto', extent=(-0.5, 3.5, 3.5, -0.5))
+    ax.imshow(M[:, 4:], cmap='Reds', vmin=0, vmax=30, aspect='auto', extent=(3.5, 4.5, 3.5, -0.5))
+    for i in range(4):
+        for j in range(5):
+            ax.text(j, i, f'{M[i, j]:.1f}', ha='center', va='center', fontsize=9,
+                    color='white' if (j < 4 and M[i, j] > 90) or (j == 4 and M[i, j] > 20) else 'black')
+    ax.set_xlim(-0.5, 4.5); ax.set_ylim(3.5, -0.5)
+    ax.set_xticks(range(5)); ax.set_xticklabels(['Stuck\nrecall', 'Noise\nrecall', 'Replay\nrecall', 'Two-source\nrecall',
+                                                 'False alarms\n(clean)'], fontsize=9)
+    ax.set_yticks(range(4)); ax.set_yticklabels([SRC_NAME[s] for s in SRC], fontsize=9.5)
+    ax.axvline(3.5, color='black', lw=1.0)
+    cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.02); cb.set_label('Recall (%)', fontsize=9)
+    fig.tight_layout()
+    for e in ('png', 'pdf'):
+        fig.savefig(os.path.join(FIG, f'Figure_4_fault_flags.{e}'), dpi=600)
+    plt.close(fig)
+
+
+def pts(x):
+    return f'{100 * x:.1f}'
 
 
 def write_blocks(V, tables):
@@ -326,6 +487,8 @@ def write_blocks(V, tables):
             return int(v)
         if isinstance(v, (list, tuple)):
             return type(v)(py(x) for x in v)
+        if isinstance(v, dict):
+            return {k: py(x) for k, x in v.items()}
         return v
     V = {k: py(v) for k, v in V.items()}
     out = os.path.join(HERE, 'results_blocks.py')

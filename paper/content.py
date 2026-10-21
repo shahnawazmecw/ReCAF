@@ -86,8 +86,9 @@ BLOCKS = [
     ]),
     ('p', 'The remainder of the paper is organised as follows. Section 2 reviews related work. Section 3 states the '
           'problem. Section 4 describes ReCAF. Section 5 details the data, the fault scenarios, the baselines and the '
-          'evaluation protocol. Section 6 reports the results, Section 7 discusses them together with the '
-          'limitations of the study, and Section 8 concludes.'),
+          'evaluation protocol. Section 6 reports the results, Section 7 compares ReCAF with each of the six recent '
+          'detectors, Section 8 presents the ablation study, Section 9 discusses the findings and the limitations of the '
+          'study, and Section 10 concludes.'),
 
     # ------------------------------------------------------------------ 2
     ('h1', '2. Related work'),
@@ -139,7 +140,7 @@ BLOCKS = [
           'honeypot-driven detectors fuse dual detection paths through a gated aggregation {chen2026}. The idea of '
           'tolerating components that report wrong values goes back to the Byzantine generals problem '
           '{lamport1982}; with only four sources, as here, a majority-based argument is fragile, and our results show '
-          'that a stuck source can capture the consensus if the trust update reacts too quickly (Section 6). The '
+          'that a stuck source can capture the consensus if the trust update reacts too quickly (Section 8.2). The '
           'CUSUM statistic {page1954} is the classical tool for detecting a sustained shift in a monitored quantity; '
           'here it is applied to the agreement between a source and its peers, not to the raw signal.'),
     ('h2', '2.4. Cost, evaluation practice and the gap'),
@@ -211,7 +212,7 @@ BLOCKS = [
           'drift slowly and many of them legitimately repeat, so both shares are passed through tolerance ramps:'),
     ('eq', r'H_s(t)=1-\mathrm{max}\{\mathrm{clip}((\rho _s(t)-0.1)/0.4,0,1),\mathrm{clip}((\varphi _s(t)-\theta _s)/(1-\theta _s ),0,1)\}', 2),
     ('p', 'where ⟦\\theta _s⟧ is the frozen-share onset (0.5 by default; a variant calibrates ⟦\\theta _s⟧ to the 99.5th percentile of '
-          'the source\'s own training repeat share, Section 6.3). A stuck source has ⟦\\varphi _s(t)\\approx 1⟧ and therefore '
+          'the source\'s own training repeat share, Sections 6.3 and 8). A stuck source has ⟦\\varphi _s(t)\\approx 1⟧ and therefore '
           '⟦H_s(t)\\approx 0⟧, whereas replayed benign telemetry passes both checks and must be caught by the consensus '
           'mechanism.'),
     ('h2', '4.3. Consensus trust with a one-sided CUSUM'),
@@ -265,7 +266,7 @@ BLOCKS = [
     ('h2', '4.7. Complexity'),
     ('p', 'Per window, the trust update evaluates ⟦S⟧ leave-one-out consensuses over at most ⟦S-1⟧ sources, i.e. ⟦O(S^2 K)⟧ '
           'operations, and the fusion is ⟦O(SK)⟧. With ⟦S=4⟧ and ⟦K=10⟧ the fusion layer adds negligible cost to the '
-          'per-source detectors; measured latencies are reported in Section 6. ReCAF has five scalar settings '
+          'per-source detectors; measured latencies are reported in Section 6.4. ReCAF has five scalar settings '
           '(⟦\\kappa ,h,\\nu ,u_0,\\eta⟧) in addition to ⟦\\mathbf{W}⟧.'),
 
     # ------------------------------------------------------------------ 5
@@ -352,9 +353,9 @@ BLOCKS = [
           'grid ⟦\\kappa \\in \\{0.1,0.2,0.3,0.4\\}⟧, ⟦h\\in \\{2,4,8\\}⟧, ⟦\\nu \\in \\{0.5,0.8\\}⟧, ⟦u_0\\in \\{0.3,0.5\\}⟧, ⟦\\eta \\in \\{0.3,0.6\\}⟧ '
           '(96 settings). The selection criterion is the robust score ½(mean + minimum) of the validation macro-F1 '
           'over the scenarios, because a setting that is excellent on average but fails on one fault type is not '
-          'acceptable for a monitoring component. The same criterion selects among the ReCAF variants (Section 6.4). '
+          'acceptable for a monitoring component. The same criterion selects among the ReCAF variants (Section 8). '
           'For transparency we report the development history. The robust criterion was introduced after seed 1, '
-          'and the exclusion of ⟦h=1⟧ after seeds 1 and 2, had shown the failure mode described in Section 6.4; '
+          'and the exclusion of ⟦h=1⟧ after seeds 1 and 2, had shown the failure mode described in Section 8.2; '
           'seeds 3 and 4 were run only after the method and the protocol had been fixed. All five seeds are '
           're-evaluated with the final protocol.'),
     ('h2', '5.6. Metrics and statistics'),

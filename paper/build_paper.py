@@ -131,8 +131,14 @@ def table(doc, caption, header, rows):
     sec = doc.sections[0]
     full = sec.page_width - sec.left_margin - sec.right_margin
     first = {'Method': Cm(3.9), 'Variant': Cm(4.6), 'Work': Cm(2.9)}.get(header[0], int(full / len(header)))
-    narrow = {j: Cm(1.45) for j, h in enumerate(header) if h in ('W/L', 'p')}
-    rest = int((full - first - sum(narrow.values())) / (len(header) - 1 - len(narrow)))
+    fixed = {'W/L': 1.45, 'p': 1.4, 'Core model': 3.6, 'Input': 1.35, 'Rank': 1.25, 'Gain': 1.35}
+    if 'Core model' in header:
+        fixed.update({'Overall': 1.55, 'Worst': 1.5})
+    narrow = {j: Cm(fixed[h]) for j, h in enumerate(header) if h in fixed}
+    n_rest = len(header) - 1 - len(narrow)
+    rest = int((full - first - sum(narrow.values())) / n_rest) if n_rest else 0
+    if not n_rest:  # every column has a fixed width: give the slack to the first column
+        first = full - sum(narrow.values())
     t.autofit = False
     for i, r in enumerate(t.rows):
         trPr = r._tr.get_or_add_trPr()
@@ -149,7 +155,10 @@ def table(doc, caption, header, rows):
 
 def figure(doc, path, caption):
     p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.add_run().add_picture(os.path.join(HERE, path), width=Cm(11 if 'cost_curve' in path else 16))
+    widths = {'cost_curve': 11, 'radar': 13.5, 'fault_flags': 12.5}
+    w = next((cm for key, cm in widths.items() if key in path), 16)
+    p.add_run().add_picture(os.path.join(HERE, path), width=Cm(w))
+    p.paragraph_format.keep_with_next = True  # keep each figure with its caption
     para(doc, caption, size=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, indent=False)
 
 
